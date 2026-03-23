@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTM-5 Architectural Construction Cost Estimator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>CTM-5 Architectural Construction Cost Estimator</h1>
+            <p>Plaster - Tiles - Painting - CHB Walls</p>
+        </div>
+
+        {% if load_error %}
+        <div class="error-box show">
+            <strong>Model Load Error:</strong><br>
+            Failed to load model files.<br><br>
+            Required folder:
+            <pre>ml modeling/saved_models/</pre>
+            Required files:
+            <pre>best_model.joblib
+scaler.joblib
+model_meta.joblib</pre>
+            Error:
+            <pre>{{ load_error }}</pre>
+        </div>
+        {% endif %}
+
+        {% if meta %}
+        <div class="info-banner">
+            Test R²: {{ "%.4f"|format(meta['test_r2']) }} |
+            Test MAE: PHP {{ "{:,.0f}".format(meta['test_mae']) }} |
+            Test RMSE: PHP {{ "{:,.0f}".format(meta['test_rmse']) }}
+        </div>
+        {% endif %}
+
+        <div class="main-layout">
+            <div class="left-panel">
+                <form id="predictForm">
+                    {% if groups %}
+                        {% for group_name, features in groups.items() %}
+                        <div class="group-box">
+                            <h3>{{ group_name }}</h3>
+
+                            {% for feat in features %}
+                                {% set label_text, unit, vmin, vmax, default, step, tooltip = get_meta(feat) %}
+                                <div class="form-row">
+                                    <label for="{{ feat }}">
+                                        {{ label_text }}{% if unit %} ({{ unit }}){% endif %}
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        id="{{ feat }}"
+                                        name="{{ feat }}"
+                                        min="{{ vmin }}"
+                                        max="{{ vmax }}"
+                                        value="{{ default }}"
+                                        step="{{ step }}"
+                                        title="{{ tooltip }}"
+                                        required
+                                    >
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="group-box">
+                            <h3>No model loaded</h3>
+                            <p>No features are available because the model files were not loaded.</p>
+                        </div>
+                    {% endif %}
+
+                    <div class="button-row">
+                        <button type="button" id="clearBtn">Clear All</button>
+                        <button type="submit" id="predictBtn">ESTIMATE ARCHITECTURAL COST</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="right-panel">
+                <h2>Prediction Results</h2>
+
+                <div id="resultBox" class="result-frame hidden">
+                    <p>Budget Predicted Approximately</p>
+                    <h3 id="resultValue">PHP 0.00</h3>
+                    <small id="datasetValue"></small>
+                </div>
+
+                <div class="budget-range">
+                    <h3>Budget Range</h3>
+                    <div class="stat-row">
+                        <span>MIN</span>
+                        <span>PHP {{ "{:,.2f}".format(stats['min']) }}</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>MEAN</span>
+                        <span>PHP {{ "{:,.2f}".format(stats['mean']) }}</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>MAX</span>
+                        <span>PHP {{ "{:,.2f}".format(stats['max']) }}</span>
+                    </div>
+                </div>
+
+                <div id="errorBox" class="error-box hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictForm');
+        const resultBox = document.getElementById('resultBox');
+        const resultValue = document.getElementById('resultValue');
+        const datasetValue = document.getElementById('datasetValue');
+        const errorBox = document.getElementById('errorBox');
+        const clearBtn = document.getElementById('clearBtn');
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            errorBox.classList.add('hidden');
+            resultBox.classList.add('hidden');
+
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultValue.textContent = data.formatted_prediction;
+                    datasetValue.textContent = "Dataset: " + data.dataset;
+                    resultBox.classList.remove('hidden');
+                } else {
+                    errorBox.textContent = data.error || 'Prediction failed.';
+                    errorBox.classList.remove('hidden');
+                }
+            } catch (err) {
+                errorBox.textContent = 'An error occurred while connecting to the server.';
+                errorBox.classList.remove('hidden');
+            }
+        });
+
+        clearBtn.addEventListener('click', function () {
+            form.reset();
+            resultBox.classList.add('hidden');
+            errorBox.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
