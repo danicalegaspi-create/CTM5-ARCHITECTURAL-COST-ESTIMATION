@@ -19,7 +19,7 @@ app = Flask(__name__)
 #     └── model_meta.joblib
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-MODEL_DIR = os.path.join(BASE, 'PL MODELLING', 'saved_models')
+MODEL_DIR = os.path.join(BASE, 'saved_models')
 
 COST_MODEL_PATH = os.path.join(MODEL_DIR, 'best_model.joblib')
 SCALER_PATH = os.path.join(MODEL_DIR, 'scaler.joblib')
